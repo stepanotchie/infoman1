@@ -1,0 +1,203 @@
+--------------
+-- evidence/02_view_before_after.sql
+--------------
+
+Query OK, 0 rows affected (0.005 sec)
+
+--------------
+-- Proves a view is a saved SELECT, not a copy of the data.
+--------------
+
+Query OK, 0 rows affected (0.006 sec)
+
+--------------
+-- Everything runs inside a transaction and ends with ROLLBACK,
+--------------
+
+Query OK, 0 rows affected (0.002 sec)
+
+--------------
+-- so the database is exactly the same afterwards.
+--------------
+
+Query OK, 0 rows affected (0.002 sec)
+
+--------------
+START TRANSACTION
+--------------
+
+Query OK, 0 rows affected (0.072 sec)
+
+--------------
+SELECT 'BEFORE: view rows for pet 1' AS step
+--------------
+
++-----------------------------+
+| step                        |
++-----------------------------+
+| BEFORE: view rows for pet 1 |
++-----------------------------+
+1 row in set (0.011 sec)
+
+--------------
+SELECT pet_name, vaccine_name, dose_number FROM v_pet_vaccination_report WHERE pet_id = 1 ORDER BY date_given, dose_number
+--------------
+
++----------+--------------+-------------+
+| pet_name | vaccine_name | dose_number |
++----------+--------------+-------------+
+| Buddy    | Rabies       |           1 |
+| Buddy    | DHPP         |           1 |
+| Buddy    | DHPP         |           2 |
++----------+--------------+-------------+
+3 rows in set (0.521 sec)
+
+--------------
+SELECT 'BEFORE: stock report for Rabies' AS step
+--------------
+
++---------------------------------+
+| step                            |
++---------------------------------+
+| BEFORE: stock report for Rabies |
++---------------------------------+
+1 row in set (0.004 sec)
+
+--------------
+SELECT vaccine_name, stock_doses, doses_given FROM v_vaccine_stock_usage WHERE vaccine_name = 'Rabies'
+--------------
+
++--------------+-------------+-------------+
+| vaccine_name | stock_doses | doses_given |
++--------------+-------------+-------------+
+| Rabies       |          25 |           2 |
++--------------+-------------+-------------+
+1 row in set (0.054 sec)
+
+--------------
+-- change real rows in the base tables (the view is NOT touched or recreated)
+--------------
+
+Query OK, 0 rows affected (0.003 sec)
+
+--------------
+UPDATE pet SET name = 'Buddy Jr.' WHERE id = 1
+--------------
+
+Query OK, 1 row affected (0.054 sec)
+Rows matched: 1  Changed: 1  Warnings: 0
+
+--------------
+INSERT INTO vaccination_record (pet_id, vaccine_id, date_given, dose_number) VALUES (8, 1, '2026-11-20', 1)
+--------------
+
+Query OK, 1 row affected (0.009 sec)
+
+--------------
+SELECT 'AFTER: view rows for pet 1' AS step
+--------------
+
++----------------------------+
+| step                       |
++----------------------------+
+| AFTER: view rows for pet 1 |
++----------------------------+
+1 row in set (0.003 sec)
+
+--------------
+SELECT pet_name, vaccine_name, dose_number FROM v_pet_vaccination_report WHERE pet_id = 1 ORDER BY date_given, dose_number
+--------------
+
++-----------+--------------+-------------+
+| pet_name  | vaccine_name | dose_number |
++-----------+--------------+-------------+
+| Buddy Jr. | Rabies       |           1 |
+| Buddy Jr. | DHPP         |           1 |
+| Buddy Jr. | DHPP         |           2 |
++-----------+--------------+-------------+
+3 rows in set (0.005 sec)
+
+--------------
+SELECT 'AFTER: Bella (pet 8) now has a vaccination row' AS step
+--------------
+
++------------------------------------------------+
+| step                                           |
++------------------------------------------------+
+| AFTER: Bella (pet 8) now has a vaccination row |
++------------------------------------------------+
+1 row in set (0.002 sec)
+
+--------------
+SELECT pet_name, vaccine_name, dose_number FROM v_pet_vaccination_report WHERE pet_id = 8
+--------------
+
++----------+--------------+-------------+
+| pet_name | vaccine_name | dose_number |
++----------+--------------+-------------+
+| Bella    | Rabies       |           1 |
++----------+--------------+-------------+
+1 row in set (0.004 sec)
+
+--------------
+SELECT 'AFTER: stock report for Rabies (doses_given went up)' AS step
+--------------
+
++------------------------------------------------------+
+| step                                                 |
++------------------------------------------------------+
+| AFTER: stock report for Rabies (doses_given went up) |
++------------------------------------------------------+
+1 row in set (0.002 sec)
+
+--------------
+SELECT vaccine_name, stock_doses, doses_given FROM v_vaccine_stock_usage WHERE vaccine_name = 'Rabies'
+--------------
+
++--------------+-------------+-------------+
+| vaccine_name | stock_doses | doses_given |
++--------------+-------------+-------------+
+| Rabies       |          25 |           3 |
++--------------+-------------+-------------+
+1 row in set (0.005 sec)
+
+--------------
+ROLLBACK
+--------------
+
+Query OK, 0 rows affected (0.033 sec)
+
+--------------
+SELECT 'AFTER ROLLBACK: the data is back to normal' AS step
+--------------
+
++--------------------------------------------+
+| step                                       |
++--------------------------------------------+
+| AFTER ROLLBACK: the data is back to normal |
++--------------------------------------------+
+1 row in set (0.003 sec)
+
+--------------
+SELECT id, name FROM pet WHERE id = 1
+--------------
+
++----+-------+
+| id | name  |
++----+-------+
+|  1 | Buddy |
++----+-------+
+1 row in set (0.004 sec)
+
+--------------
+SELECT COUNT(*) AS vaccination_records FROM vaccination_record
+--------------
+
++---------------------+
+| vaccination_records |
++---------------------+
+|                   6 |
++---------------------+
+1 row in set (0.011 sec)
+
+Bye

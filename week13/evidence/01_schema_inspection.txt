@@ -1,0 +1,97 @@
++---------------+---------------------+
+| mysql_version | database_in_use     |
++---------------+---------------------+
+| 26.7.0        | webdev2_clinic_test |
++---------------+---------------------+
++-------------------------------+------------+
+| Tables_in_webdev2_clinic_test | Table_type |
++-------------------------------+------------+
+| app_user                      | BASE TABLE |
+| pet                           | BASE TABLE |
+| v_pet_vaccination_report      | VIEW       |
+| v_vaccine_stock_usage         | VIEW       |
+| vaccination_record            | BASE TABLE |
+| vaccine                       | BASE TABLE |
++-------------------------------+------------+
+*************************** 1. row ***************************
+       Table: app_user
+Create Table: CREATE TABLE `app_user` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `username` varchar(50) NOT NULL,
+  `email` varchar(100) NOT NULL,
+  `created_at` date NOT NULL DEFAULT (curdate()),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_app_user_username` (`username`),
+  CONSTRAINT `chk_app_user_email` CHECK ((`email` like _cp850'%_@_%'))
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+*************************** 1. row ***************************
+       Table: vaccine
+Create Table: CREATE TABLE `vaccine` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `name` varchar(80) NOT NULL,
+  `stock_doses` int NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_vaccine_name` (`name`),
+  CONSTRAINT `chk_vaccine_stock` CHECK ((`stock_doses` >= 0))
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+*************************** 1. row ***************************
+       Table: pet
+Create Table: CREATE TABLE `pet` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `owner_id` bigint NOT NULL,
+  `name` varchar(100) NOT NULL,
+  `species` varchar(50) NOT NULL,
+  `micro_chip_number` varchar(50) NOT NULL,
+  `contact_email` varchar(100) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_pet_microchip` (`micro_chip_number`),
+  KEY `fk_pet_owner` (`owner_id`),
+  CONSTRAINT `fk_pet_owner` FOREIGN KEY (`owner_id`) REFERENCES `app_user` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT `chk_pet_contact` CHECK (((`contact_email` is null) or (`contact_email` like _cp850'%_@_%'))),
+  CONSTRAINT `chk_pet_name` CHECK ((char_length(trim(`name`)) >= 2))
+) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+*************************** 1. row ***************************
+       Table: vaccination_record
+Create Table: CREATE TABLE `vaccination_record` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `pet_id` bigint NOT NULL,
+  `vaccine_id` bigint NOT NULL,
+  `date_given` date NOT NULL,
+  `dose_number` int NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_pet_vaccine_dose` (`pet_id`,`vaccine_id`,`dose_number`),
+  KEY `fk_vr_vaccine` (`vaccine_id`),
+  CONSTRAINT `fk_vr_pet` FOREIGN KEY (`pet_id`) REFERENCES `pet` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT `fk_vr_vaccine` FOREIGN KEY (`vaccine_id`) REFERENCES `vaccine` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT `chk_vr_dose_number` CHECK ((`dose_number` >= 1))
+) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
++--------------------+----------------------+-----------------+
+| TABLE_NAME         | CONSTRAINT_NAME      | CONSTRAINT_TYPE |
++--------------------+----------------------+-----------------+
+| app_user           | chk_app_user_email   | CHECK           |
+| app_user           | PRIMARY              | PRIMARY KEY     |
+| app_user           | uk_app_user_username | UNIQUE          |
+| pet                | chk_pet_contact      | CHECK           |
+| pet                | chk_pet_name         | CHECK           |
+| pet                | fk_pet_owner         | FOREIGN KEY     |
+| pet                | PRIMARY              | PRIMARY KEY     |
+| pet                | uk_pet_microchip     | UNIQUE          |
+| vaccination_record | chk_vr_dose_number   | CHECK           |
+| vaccination_record | fk_vr_pet            | FOREIGN KEY     |
+| vaccination_record | fk_vr_vaccine        | FOREIGN KEY     |
+| vaccination_record | PRIMARY              | PRIMARY KEY     |
+| vaccination_record | uk_pet_vaccine_dose  | UNIQUE          |
+| vaccine            | chk_vaccine_stock    | CHECK           |
+| vaccine            | PRIMARY              | PRIMARY KEY     |
+| vaccine            | uk_vaccine_name      | UNIQUE          |
++--------------------+----------------------+-----------------+
+*************************** 1. row ***************************
+                View: v_pet_vaccination_report
+         Create View: CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW `v_pet_vaccination_report` AS select `p`.`id` AS `pet_id`,`p`.`name` AS `pet_name`,`p`.`species` AS `species`,`u`.`username` AS `owner_username`,`v`.`name` AS `vaccine_name`,`r`.`dose_number` AS `dose_number`,`r`.`date_given` AS `date_given` from (((`pet` `p` join `app_user` `u` on((`u`.`id` = `p`.`owner_id`))) left join `vaccination_record` `r` on((`r`.`pet_id` = `p`.`id`))) left join `vaccine` `v` on((`v`.`id` = `r`.`vaccine_id`)))
+character_set_client: cp850
+collation_connection: cp850_general_ci
+*************************** 1. row ***************************
+                View: v_vaccine_stock_usage
+         Create View: CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW `v_vaccine_stock_usage` AS select `v`.`id` AS `vaccine_id`,`v`.`name` AS `vaccine_name`,`v`.`stock_doses` AS `stock_doses`,count(`r`.`id`) AS `doses_given`,count(distinct `r`.`pet_id`) AS `pets_vaccinated` from (`vaccine` `v` left join `vaccination_record` `r` on((`r`.`vaccine_id` = `v`.`id`))) group by `v`.`id`,`v`.`name`,`v`.`stock_doses`
+character_set_client: cp850
+collation_connection: cp850_general_ci

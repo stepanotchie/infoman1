@@ -1,0 +1,186 @@
+--------------
+-- Every statement below is EXPECTED to fail. The database must refuse bad data.
+--------------
+
+Query OK, 0 rows affected (0.001 sec)
+
+--------------
+-- Run it with --force so the script keeps going after each error.
+--------------
+
+Query OK, 0 rows affected (0.001 sec)
+
+--------------
+-- Run it on a test database only.
+--------------
+
+Query OK, 0 rows affected (0.000 sec)
+
+--------------
+SELECT 'T1 duplicate username (UNIQUE) - expect ERROR 1062' AS test
+--------------
+
++----------------------------------------------------+
+| test                                               |
++----------------------------------------------------+
+| T1 duplicate username (UNIQUE) - expect ERROR 1062 |
++----------------------------------------------------+
+1 row in set (0.001 sec)
+
+--------------
+INSERT INTO app_user (username, email) VALUES ('maria.santos', 'other@example.com')
+--------------
+
+ERROR 1062 (23000) at line 7: Duplicate entry 'maria.santos' for key 'app_user.uk_app_user_username'
+--------------
+SELECT 'T2 duplicate microchip (UNIQUE) - expect ERROR 1062' AS test
+--------------
+
++-----------------------------------------------------+
+| test                                                |
++-----------------------------------------------------+
+| T2 duplicate microchip (UNIQUE) - expect ERROR 1062 |
++-----------------------------------------------------+
+1 row in set (0.001 sec)
+
+--------------
+INSERT INTO pet (owner_id, name, species, micro_chip_number) VALUES (1, 'Clone', 'Dog', 'MC-1001')
+--------------
+
+ERROR 1062 (23000) at line 10: Duplicate entry 'MC-1001' for key 'pet.uk_pet_microchip'
+--------------
+SELECT 'T3 pet with an owner that does not exist (FOREIGN KEY) - expect ERROR 1452' AS test
+--------------
+
++----------------------------------------------------------------------------+
+| test                                                                       |
++----------------------------------------------------------------------------+
+| T3 pet with an owner that does not exist (FOREIGN KEY) - expect ERROR 1452 |
++----------------------------------------------------------------------------+
+1 row in set (0.002 sec)
+
+--------------
+INSERT INTO pet (owner_id, name, species, micro_chip_number) VALUES (999, 'Ghost', 'Cat', 'MC-9999')
+--------------
+
+ERROR 1452 (23000) at line 13: Cannot add or update a child row: a foreign key constraint fails (`webdev2_clinic_test`.`pet`, CONSTRAINT `fk_pet_owner` FOREIGN KEY (`owner_id`) REFERENCES `app_user` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT)
+--------------
+SELECT 'T4 vaccination for a pet that does not exist (FOREIGN KEY) - expect ERROR 1452' AS test
+--------------
+
++--------------------------------------------------------------------------------+
+| test                                                                           |
++--------------------------------------------------------------------------------+
+| T4 vaccination for a pet that does not exist (FOREIGN KEY) - expect ERROR 1452 |
++--------------------------------------------------------------------------------+
+1 row in set (0.001 sec)
+
+--------------
+INSERT INTO vaccination_record (pet_id, vaccine_id, date_given, dose_number) VALUES (999, 1, '2026-11-20', 1)
+--------------
+
+ERROR 1452 (23000) at line 16: Cannot add or update a child row: a foreign key constraint fails (`webdev2_clinic_test`.`vaccination_record`, CONSTRAINT `fk_vr_pet` FOREIGN KEY (`pet_id`) REFERENCES `pet` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT)
+--------------
+SELECT 'T5 same pet + vaccine + dose twice (UNIQUE) - expect ERROR 1062' AS test
+--------------
+
++-----------------------------------------------------------------+
+| test                                                            |
++-----------------------------------------------------------------+
+| T5 same pet + vaccine + dose twice (UNIQUE) - expect ERROR 1062 |
++-----------------------------------------------------------------+
+1 row in set (0.001 sec)
+
+--------------
+INSERT INTO vaccination_record (pet_id, vaccine_id, date_given, dose_number) VALUES (1, 1, '2026-11-20', 1)
+--------------
+
+ERROR 1062 (23000) at line 19: Duplicate entry '1-1-1' for key 'vaccination_record.uk_pet_vaccine_dose'
+--------------
+SELECT 'T6 dose number 0 (CHECK) - expect ERROR 3819' AS test
+--------------
+
++----------------------------------------------+
+| test                                         |
++----------------------------------------------+
+| T6 dose number 0 (CHECK) - expect ERROR 3819 |
++----------------------------------------------+
+1 row in set (0.002 sec)
+
+--------------
+INSERT INTO vaccination_record (pet_id, vaccine_id, date_given, dose_number) VALUES (3, 1, '2026-11-20', 0)
+--------------
+
+ERROR 3819 (HY000) at line 22: Check constraint 'chk_vr_dose_number' is violated.
+--------------
+SELECT 'T7 negative vaccine stock (CHECK) - expect ERROR 3819' AS test
+--------------
+
++-------------------------------------------------------+
+| test                                                  |
++-------------------------------------------------------+
+| T7 negative vaccine stock (CHECK) - expect ERROR 3819 |
++-------------------------------------------------------+
+1 row in set (0.001 sec)
+
+--------------
+UPDATE vaccine SET stock_doses = -1 WHERE id = 1
+--------------
+
+ERROR 3819 (HY000) at line 25: Check constraint 'chk_vaccine_stock' is violated.
+--------------
+SELECT 'T8 pet without a name (NOT NULL) - expect ERROR 1048' AS test
+--------------
+
++------------------------------------------------------+
+| test                                                 |
++------------------------------------------------------+
+| T8 pet without a name (NOT NULL) - expect ERROR 1048 |
++------------------------------------------------------+
+1 row in set (0.001 sec)
+
+--------------
+INSERT INTO pet (owner_id, name, species, micro_chip_number) VALUES (1, NULL, 'Dog', 'MC-8888')
+--------------
+
+ERROR 1048 (23000) at line 28: Column 'name' cannot be null
+--------------
+SELECT 'T9 delete an owner who still has pets (FOREIGN KEY RESTRICT) - expect ERROR 1451' AS test
+--------------
+
++----------------------------------------------------------------------------------+
+| test                                                                             |
++----------------------------------------------------------------------------------+
+| T9 delete an owner who still has pets (FOREIGN KEY RESTRICT) - expect ERROR 1451 |
++----------------------------------------------------------------------------------+
+1 row in set (0.001 sec)
+
+--------------
+DELETE FROM app_user WHERE id = 1
+--------------
+
+ERROR 1451 (23000) at line 31: Cannot delete or update a parent row: a foreign key constraint fails (`webdev2_clinic_test`.`pet`, CONSTRAINT `fk_pet_owner` FOREIGN KEY (`owner_id`) REFERENCES `app_user` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT)
+--------------
+SELECT 'CONTROL: counts must still be 3 owners, 4 vaccines, 8 pets, 6 vaccination records' AS test
+--------------
+
++-----------------------------------------------------------------------------------+
+| test                                                                              |
++-----------------------------------------------------------------------------------+
+| CONTROL: counts must still be 3 owners, 4 vaccines, 8 pets, 6 vaccination records |
++-----------------------------------------------------------------------------------+
+1 row in set (0.001 sec)
+
+--------------
+SELECT (SELECT COUNT(*) FROM app_user) AS owners, (SELECT COUNT(*) FROM vaccine) AS vaccines,
+       (SELECT COUNT(*) FROM pet) AS pets, (SELECT COUNT(*) FROM vaccination_record) AS vaccination_records
+--------------
+
++--------+----------+------+---------------------+
+| owners | vaccines | pets | vaccination_records |
++--------+----------+------+---------------------+
+|      3 |        4 |    8 |                   6 |
++--------+----------+------+---------------------+
+1 row in set (0.006 sec)
+
+Bye
