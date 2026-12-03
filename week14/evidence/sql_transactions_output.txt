@@ -1,0 +1,471 @@
+mysql> source week14/transactions.sql
+--------------
+-- Prerequisites: run week13/schema.sql, week13/seed.sql and week13/views.sql on a NEW disposable test database (I use webdev2_clinic_test). Never use real data.
+--------------
+
+Query OK, 0 rows affected (0.005 sec)
+
+--------------
+-- Run it once per fresh seed (scenario 1 commits a change on purpose).
+--------------
+
+Query OK, 0 rows affected (0.003 sec)
+
+--------------
+-- Execute with: mysql -u root -p --force -v -t webdev2_clinic_test < week14/transactions.sql
+--------------
+
+Query OK, 0 rows affected (0.003 sec)
+
+--------------
+-- (--force is needed because scenario 2 triggers an error on purpose)
+--------------
+
+Query OK, 0 rows affected (0.002 sec)
+
+--------------
+--
+--------------
+
+Query OK, 0 rows affected (0.002 sec)
+
+--------------
+-- Business rule (invariant): vaccine stock never goes below 0, and every dose taken from stock has exactly one vaccination record.
+--------------
+
+Query OK, 0 rows affected (0.002 sec)
+
+--------------
+-- Seed facts: vaccine 1 Rabies 25 | 2 DHPP 18 | 3 FVRCP 12 | 4 Bordetella 0. There are 6 vaccination records. Milo (pet 5) and Coco (pet 3) have none.
+--------------
+
+Query OK, 0 rows affected (0.002 sec)
+
+--------------
+-- Before state
+--------------
+
+Query OK, 0 rows affected (0.002 sec)
+
+--------------
+SELECT id, name, stock_doses FROM vaccine ORDER BY id
+--------------
+
++----+------------+-------------+
+| id | name       | stock_doses |
++----+------------+-------------+
+|  1 | Rabies     |          25 |
+|  2 | DHPP       |          18 |
+|  3 | FVRCP      |          12 |
+|  4 | Bordetella |           0 |
++----+------------+-------------+
+4 rows in set (0.006 sec)
+
+--------------
+SELECT id, pet_id, vaccine_id, dose_number, date_given FROM vaccination_record ORDER BY id
+--------------
+
++----+--------+------------+-------------+------------+
+| id | pet_id | vaccine_id | dose_number | date_given |
++----+--------+------------+-------------+------------+
+|  1 |      1 |          1 |           1 | 2026-01-10 |
+|  2 |      1 |          2 |           1 | 2026-01-10 |
+|  3 |      1 |          2 |           2 | 2026-02-07 |
+|  4 |      2 |          3 |           1 | 2026-03-02 |
+|  5 |      4 |          1 |           1 | 2026-04-15 |
+|  6 |      7 |          2 |           1 | 2026-05-20 |
++----+--------+------------+-------------+------------+
+6 rows in set (0.006 sec)
+
+--------------
+-- 1. Success path: give Milo (pet_id = 5) one FVRCP dose (vaccine id = 3)
+--------------
+
+Query OK, 0 rows affected (0.006 sec)
+
+--------------
+-- Expected: changed_rows = 1, then FVRCP 12 -> 11 and a new record id 7
+--------------
+
+Query OK, 0 rows affected (0.003 sec)
+
+--------------
+START TRANSACTION
+--------------
+
+Query OK, 0 rows affected (0.007 sec)
+
+--------------
+SELECT id, stock_doses FROM vaccine WHERE id = 3 FOR UPDATE
+--------------
+
++----+-------------+
+| id | stock_doses |
++----+-------------+
+|  3 |          12 |
++----+-------------+
+1 row in set (0.013 sec)
+
+--------------
+UPDATE vaccine SET stock_doses = stock_doses - 1 WHERE id = 3 AND stock_doses > 0
+--------------
+
+Query OK, 1 row affected (0.021 sec)
+Rows matched: 1  Changed: 1  Warnings: 0
+
+--------------
+SELECT ROW_COUNT() AS changed_rows
+--------------
+
++--------------+
+| changed_rows |
++--------------+
+|            1 |
++--------------+
+1 row in set (0.022 sec)
+
+--------------
+INSERT INTO vaccination_record (pet_id, vaccine_id, date_given, dose_number)
+VALUES (5, 3, '2026-11-24', 1)
+--------------
+
+Query OK, 1 row affected (0.009 sec)
+
+--------------
+COMMIT
+--------------
+
+Query OK, 0 rows affected (0.022 sec)
+
+--------------
+-- After commit
+--------------
+
+Query OK, 0 rows affected (0.003 sec)
+
+--------------
+SELECT id, name, stock_doses FROM vaccine WHERE id = 3
+--------------
+
++----+-------+-------------+
+| id | name  | stock_doses |
++----+-------+-------------+
+|  3 | FVRCP |          11 |
++----+-------+-------------+
+1 row in set (0.005 sec)
+
+--------------
+SELECT id, pet_id, vaccine_id, dose_number, date_given FROM vaccination_record ORDER BY id
+--------------
+
++----+--------+------------+-------------+------------+
+| id | pet_id | vaccine_id | dose_number | date_given |
++----+--------+------------+-------------+------------+
+|  1 |      1 |          1 |           1 | 2026-01-10 |
+|  2 |      1 |          2 |           1 | 2026-01-10 |
+|  3 |      1 |          2 |           2 | 2026-02-07 |
+|  4 |      2 |          3 |           1 | 2026-03-02 |
+|  5 |      4 |          1 |           1 | 2026-04-15 |
+|  6 |      7 |          2 |           1 | 2026-05-20 |
+|  7 |      5 |          3 |           1 | 2026-11-24 |
++----+--------+------------+-------------+------------+
+7 rows in set (0.004 sec)
+
+--------------
+-- 2. Failure path after the first write: lower the DHPP stock (vaccine id = 2), then the record insert breaks the UNIQUE rule and I roll back
+--------------
+
+Query OK, 0 rows affected (0.004 sec)
+
+--------------
+-- (it repeats Buddy's DHPP dose 1)
+--------------
+
+Query OK, 0 rows affected (0.004 sec)
+
+--------------
+-- Expected: changed_rows = 1, ERROR 1062, stock still 17 inside the transaction, then 18 after ROLLBACK
+--------------
+
+Query OK, 0 rows affected (0.003 sec)
+
+--------------
+START TRANSACTION
+--------------
+
+Query OK, 0 rows affected (0.004 sec)
+
+--------------
+SELECT id, stock_doses FROM vaccine WHERE id = 2 FOR UPDATE
+--------------
+
++----+-------------+
+| id | stock_doses |
++----+-------------+
+|  2 |          18 |
++----+-------------+
+1 row in set (0.011 sec)
+
+--------------
+UPDATE vaccine SET stock_doses = stock_doses - 1 WHERE id = 2 AND stock_doses > 0
+--------------
+
+Query OK, 1 row affected (0.009 sec)
+Rows matched: 1  Changed: 1  Warnings: 0
+
+--------------
+SELECT ROW_COUNT() AS changed_rows
+--------------
+
++--------------+
+| changed_rows |
++--------------+
+|            1 |
++--------------+
+1 row in set (0.003 sec)
+
+--------------
+INSERT INTO vaccination_record (pet_id, vaccine_id, date_given, dose_number)
+VALUES (1, 2, '2026-11-25', 1)
+--------------
+
+ERROR 1062 (23000): Duplicate entry '1-2-1' for key 'vaccination_record.uk_pet_vaccine_dose'
+--------------
+-- the error did not end the transaction, the stock change is still pending
+--------------
+
+Query OK, 0 rows affected (0.002 sec)
+
+--------------
+SELECT id, name, stock_doses FROM vaccine WHERE id = 2
+--------------
+
++----+------+-------------+
+| id | name | stock_doses |
++----+------+-------------+
+|  2 | DHPP |          17 |
++----+------+-------------+
+1 row in set (0.005 sec)
+
+--------------
+ROLLBACK
+--------------
+
+Query OK, 0 rows affected (0.015 sec)
+
+--------------
+-- After full rollback (DHPP is back to 18, no row was added)
+--------------
+
+Query OK, 0 rows affected (0.003 sec)
+
+--------------
+SELECT id, name, stock_doses FROM vaccine WHERE id = 2
+--------------
+
++----+------+-------------+
+| id | name | stock_doses |
++----+------+-------------+
+|  2 | DHPP |          18 |
++----+------+-------------+
+1 row in set (0.014 sec)
+
+--------------
+SELECT id, pet_id, vaccine_id, dose_number, date_given FROM vaccination_record ORDER BY id
+--------------
+
++----+--------+------------+-------------+------------+
+| id | pet_id | vaccine_id | dose_number | date_given |
++----+--------+------------+-------------+------------+
+|  1 |      1 |          1 |           1 | 2026-01-10 |
+|  2 |      1 |          2 |           1 | 2026-01-10 |
+|  3 |      1 |          2 |           2 | 2026-02-07 |
+|  4 |      2 |          3 |           1 | 2026-03-02 |
+|  5 |      4 |          1 |           1 | 2026-04-15 |
+|  6 |      7 |          2 |           1 | 2026-05-20 |
+|  7 |      5 |          3 |           1 | 2026-11-24 |
++----+--------+------------+-------------+------------+
+7 rows in set (0.006 sec)
+
+--------------
+-- 3. Savepoint partial rollback vs full rollback (Rabies, vaccine id = 1)
+--------------
+
+Query OK, 0 rows affected (0.003 sec)
+
+--------------
+-- Expected: 25 -> 24, a Coco record appears, ROLLBACK TO SAVEPOINT removes only the record (stock stays 24), ROLLBACK brings stock back to 25
+--------------
+
+Query OK, 0 rows affected (0.003 sec)
+
+--------------
+START TRANSACTION
+--------------
+
+Query OK, 0 rows affected (0.002 sec)
+
+--------------
+SELECT id, stock_doses FROM vaccine WHERE id = 1 FOR UPDATE
+--------------
+
++----+-------------+
+| id | stock_doses |
++----+-------------+
+|  1 |          25 |
++----+-------------+
+1 row in set (0.005 sec)
+
+--------------
+UPDATE vaccine SET stock_doses = stock_doses - 1 WHERE id = 1 AND stock_doses > 0
+--------------
+
+Query OK, 1 row affected (0.006 sec)
+Rows matched: 1  Changed: 1  Warnings: 0
+
+--------------
+SELECT ROW_COUNT() AS changed_rows
+--------------
+
++--------------+
+| changed_rows |
++--------------+
+|            1 |
++--------------+
+1 row in set (0.003 sec)
+
+--------------
+SAVEPOINT after_stock_update
+--------------
+
+Query OK, 0 rows affected (0.004 sec)
+
+--------------
+-- Second mutation after the savepoint
+--------------
+
+Query OK, 0 rows affected (0.004 sec)
+
+--------------
+INSERT INTO vaccination_record (pet_id, vaccine_id, date_given, dose_number)
+VALUES (3, 1, '2026-11-26', 1)
+--------------
+
+Query OK, 1 row affected (0.008 sec)
+
+--------------
+SELECT id, name, stock_doses FROM vaccine WHERE id = 1
+--------------
+
++----+--------+-------------+
+| id | name   | stock_doses |
++----+--------+-------------+
+|  1 | Rabies |          24 |
++----+--------+-------------+
+1 row in set (0.011 sec)
+
+--------------
+SELECT id, pet_id, vaccine_id, dose_number FROM vaccination_record WHERE pet_id = 3
+--------------
+
++----+--------+------------+-------------+
+| id | pet_id | vaccine_id | dose_number |
++----+--------+------------+-------------+
+|  9 |      3 |          1 |           1 |
++----+--------+------------+-------------+
+1 row in set (0.006 sec)
+
+--------------
+-- Undo only the record after the savepoint; the stock decrement before the savepoint stays active
+--------------
+
+Query OK, 0 rows affected (0.003 sec)
+
+--------------
+ROLLBACK TO SAVEPOINT after_stock_update
+--------------
+
+Query OK, 0 rows affected (0.005 sec)
+
+--------------
+SELECT id, name, stock_doses FROM vaccine WHERE id = 1
+--------------
+
++----+--------+-------------+
+| id | name   | stock_doses |
++----+--------+-------------+
+|  1 | Rabies |          24 |
++----+--------+-------------+
+1 row in set (0.006 sec)
+
+--------------
+SELECT id, pet_id, vaccine_id, dose_number FROM vaccination_record WHERE pet_id = 3
+--------------
+
+Empty set (0.006 sec)
+
+--------------
+-- Full rollback restores Rabies back to 25
+--------------
+
+Query OK, 0 rows affected (0.004 sec)
+
+--------------
+ROLLBACK
+--------------
+
+Query OK, 0 rows affected (0.020 sec)
+
+--------------
+SELECT id, name, stock_doses FROM vaccine WHERE id = 1
+--------------
+
++----+--------+-------------+
+| id | name   | stock_doses |
++----+--------+-------------+
+|  1 | Rabies |          25 |
++----+--------+-------------+
+1 row in set (0.010 sec)
+
+--------------
+-- Final state: only scenario 1 is permanent (FVRCP 11, 7 records)
+--------------
+
+Query OK, 0 rows affected (0.003 sec)
+
+--------------
+-- Check: stock_doses + doses_given stays at the seed total for every vaccine (27 / 21 / 13 / 0)
+--------------
+
+Query OK, 0 rows affected (0.003 sec)
+
+--------------
+SELECT id, name, stock_doses FROM vaccine ORDER BY id
+--------------
+
++----+------------+-------------+
+| id | name       | stock_doses |
++----+------------+-------------+
+|  1 | Rabies     |          25 |
+|  2 | DHPP       |          18 |
+|  3 | FVRCP      |          11 |
+|  4 | Bordetella |           0 |
++----+------------+-------------+
+4 rows in set (0.004 sec)
+
+--------------
+SELECT vaccine_name, stock_doses, doses_given, stock_doses + doses_given AS stock_plus_given
+FROM v_vaccine_stock_usage ORDER BY vaccine_id
+--------------
+
++--------------+-------------+-------------+------------------+
+| vaccine_name | stock_doses | doses_given | stock_plus_given |
++--------------+-------------+-------------+------------------+
+| Rabies       |          25 |           2 |               27 |
+| DHPP         |          18 |           3 |               21 |
+| FVRCP        |          11 |           2 |               13 |
+| Bordetella   |           0 |           0 |                0 |
++--------------+-------------+-------------+------------------+
+4 rows in set (0.050 sec)
+
+mysql> notee
