@@ -26,6 +26,7 @@
 - `week18/release/` — `schema.sql`, `seed.sql`, `views.sql`, `week15_auth.sql` byte-identical to WEBDEV2 `db/` on `finals`; `access_control.sql` is the expanded sanitized privilege template (same `clinic_app` grants as `db/week15_app_user.sql` plus report/backup/restore identities); `README.md` execution order on `finals`
 - `week18/lecture.md` — design/normalization rationale, report interpretation, ACID/privilege explanation, individual contribution & diagnosis
 - `week18/test_matrix.md` + `week18/evidence/` — executed tests, savepoint demo, restore rehearsal, acceptance run
+- Backup/restore procedure & report: `week17/restore_report.md` + `week17/setup.md` §2 (deterministic `mysqldump` generation steps; backup file itself is regenerable, not committed)
 - `week18/readiness.md` — separate ongoing-assessment-6 audit
 - Prior milestone evidence preserved: `week15/` (account grants + revoke/restore PNGs), `week16/` (test matrix, EXPLAIN, verification SQL)
 
