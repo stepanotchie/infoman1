@@ -1,0 +1,115 @@
+﻿=== 1. Pre-restore check (source vs empty target) ===
++---------------------+------+
+| source_db           | pets |
++---------------------+------+
+| webdev2_clinic_test |    8 |
++---------------------+------+
++---------+
+| records |
++---------+
+|       6 |
++---------+
++----+------------+-------------+
+| id | name       | stock_doses |
++----+------------+-------------+
+|  1 | Rabies     |          25 |
+|  2 | DHPP       |          18 |
+|  3 | FVRCP      |          12 |
+|  4 | Bordetella |           0 |
++----+------------+-------------+
++------------------------------+
+| target_db                    |
++------------------------------+
+| webdev2_clinic_restore_check |
++------------------------------+
+
+=== 2. Dump source webdev2_clinic_test with clinic_backup (--single-transaction --no-tablespaces --skip-masking-policies --skip-add-locks) ===
+mysqldump exit=0, bytes=21908
+mysqldump stderr: (clean, 0 bytes)
+DEFINER clauses found in source dump: 2
+
+=== 3. Import portable dump into empty webdev2_clinic_restore_check with clinic_restore ===
+Import exit=0
+Import output: (clean, 0 errors)
+
+=== 4. Post-restore verification (counts, selected rows, views, grants) ===
+mysql.exe : ERROR 1142 (42000) at line 10: SHOW VIEW command denied to user 'clinic_restore_app'@'localhost' for table 
+'v_pet_vaccination_report'
+At line:57 char:23
++ ... verifySql | & $mysql -u clinic_restore_app -D webdev2_clinic_restore_ ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ERROR 1142 (420...ination_report':String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
++------------------------------+---------------+
+| restored_db                  | mysql_version |
++------------------------------+---------------+
+| webdev2_clinic_restore_check | 26.7.0        |
++------------------------------+---------------+
++----------------------------------------+------------+
+| Tables_in_webdev2_clinic_restore_check | Table_type |
++----------------------------------------+------------+
+| app_user                               | BASE TABLE |
+| pet                                    | BASE TABLE |
+| staff_account                          | BASE TABLE |
+| v_pet_vaccination_report               | VIEW       |
+| v_vaccine_stock_usage                  | VIEW       |
+| vaccination_record                     | BASE TABLE |
+| vaccine                                | BASE TABLE |
++----------------------------------------+------------+
++--------------------+-----+
+| tbl                | cnt |
++--------------------+-----+
+| app_user           |   3 |
+| vaccine            |   4 |
+| pet                |   8 |
+| vaccination_record |   6 |
+| staff_account      |   2 |
++--------------------+-----+
++--------+----------+--------------+-------------+------------+
+| pet_id | pet_name | vaccine_name | dose_number | date_given |
++--------+----------+--------------+-------------+------------+
+|      1 | Buddy    | DHPP         |           1 | 2026-01-10 |
+|      1 | Buddy    | Rabies       |           1 | 2026-01-10 |
+|      1 | Buddy    | DHPP         |           2 | 2026-02-07 |
+|      2 | Luna     | FVRCP        |           1 | 2026-03-02 |
+|      3 | Coco     | NULL         |        NULL | NULL       |
+|      4 | Max      | Rabies       |           1 | 2026-04-15 |
+|      5 | Milo     | NULL         |        NULL | NULL       |
+|      6 | Nala     | NULL         |        NULL | NULL       |
+|      7 | Rocky    | DHPP         |           1 | 2026-05-20 |
+|      8 | Bella    | NULL         |        NULL | NULL       |
++--------+----------+--------------+-------------+------------+
++------------+--------------+-------------+-------------+-----------------+
+| vaccine_id | vaccine_name | stock_doses | doses_given | pets_vaccinated |
++------------+--------------+-------------+-------------+-----------------+
+|          1 | Rabies       |          25 |           2 |               2 |
+|          2 | DHPP         |          18 |           3 |               2 |
+|          3 | FVRCP        |          12 |           1 |               1 |
+|          4 | Bordetella   |           0 |           0 |               0 |
++------------+--------------+-------------+-------------+-----------------+
+
+=== 5. Post-restore constraints & least-privilege denial as clinic_restore_app ===
+mysql.exe : ERROR 1451 (23000) at line 1: Cannot delete or update a parent row: a foreign key constraint fails 
+(`webdev2_clinic_restore_check`.`vaccination_record`, CONSTRAINT `fk_vr_pet` FOREIGN KEY (`pet_id`) REFERENCES `pet` 
+(`id`) ON DELETE RESTRICT ON UPDATE RESTRICT)
+At line:66 char:22
++ ... $errCheck | & $mysql -u clinic_restore_app -D webdev2_clinic_restore_ ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ERROR 1451 (230...PDATE RESTRICT):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+ERROR 3819 (HY000) at line 2: Check constraint 'chk_vaccine_stock' is violated.
+ERROR 1142 (42000) at line 3: CREATE command denied to user 'clinic_restore_app'@'localhost' for table 'zz_should_fail'
+=== 6. View definer/security (as clinic_restore) and runtime grants (as clinic_restore_app) ===
++--------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+----------------------+----------------------+
+| View                     | Create View                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | character_set_client | collation_connection |
++--------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+----------------------+----------------------+
+| v_pet_vaccination_report | CREATE ALGORITHM=UNDEFINED DEFINER=`clinic_restore`@`localhost` SQL SECURITY DEFINER VIEW `v_pet_vaccination_report` AS select `p`.`id` AS `pet_id`,`p`.`name` AS `pet_name`,`p`.`species` AS `species`,`u`.`username` AS `owner_username`,`v`.`name` AS `vaccine_name`,`r`.`dose_number` AS `dose_number`,`r`.`date_given` AS `date_given` from (((`pet` `p` join `app_user` `u` on((`u`.`id` = `p`.`owner_id`))) left join `vaccination_record` `r` on((`r`.`pet_id` = `p`.`id`))) left join `vaccine` `v` on((`v`.`id` = `r`.`vaccine_id`))) | cp850                | cp850_general_ci     |
++--------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+----------------------+----------------------+
++--------------------------------------------------------------------------------------------------------------+
+| Grants for clinic_restore_app@localhost                                                                      |
++--------------------------------------------------------------------------------------------------------------+
+| GRANT USAGE ON *.* TO `clinic_restore_app`@`localhost`                                                       |
+| GRANT SELECT, INSERT, UPDATE, DELETE ON `webdev2_clinic_restore_check`.* TO `clinic_restore_app`@`localhost` |
++--------------------------------------------------------------------------------------------------------------+
