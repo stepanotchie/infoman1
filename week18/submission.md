@@ -9,16 +9,16 @@
 
 | Time | Chapter | INFOMAN1 focus |
 |---|---|---|
-| 0:00–2:00 | Identity & what I built | student, Pet Clinic problem, repo/folder, app branch `finals`, matching SQL bundle |
-| 2:00–5:00 | How a request travels | request path incl. DB layer through security → controller → service → repository → MySQL |
-| 5:00–8:00 | Data design | five tables, PK/FK cardinalities, constraints, normalization decision, delete policy, report view LEFT JOIN |
-| 8:00–13:00 | Running application demo | pets CRUD, owner relationship selection, filter/sort/pagination, delete-policy 409 vs allowed delete |
-| 13:00–16:00 | Negative & security | anonymous 401, CSRF token rotation (stale 403 vs fresh 200), reader 403s, logout → 401 |
-| 16:00–19:30 | Transactions & savepoints | vaccinate success (record + stock −1 atomic), out-of-stock 409 zero-change verified in MySQL, SQL `SAVEPOINT`/`ROLLBACK TO`/`ROLLBACK` demo, `FOR UPDATE` concurrency |
-| 19:30–22:00 | Access control | `clinic_app` DML-only grants, `clinic_report` view-only, `clinic_backup`/`clinic_restore*` scopes, denied DDL 1142 / CHECK 3819, week-15 revoke/restore evidence |
-| 22:00–24:30 | Testing & release | 21/21 automated tests, fixed defect story, packaged startup, env var names |
-| 24:30–26:30 | Verification & recovery | restore rehearsal: dump → separate target → counts/views/constraints → app on `clinic_restore_app`, grants re-provisioning note |
-| 26:30–28:00 | Individual defense & limitations | own design/transaction/access-control choices, one bug diagnosis, honest limits |
+| 0:00–1:00 | Identity & what I built | student, Pet Clinic problem, repo/folder, app branch `finals`, matching SQL bundle |
+| 1:00–3:15 | How a request travels | request path incl. DB layer through security → controller → service → repository → MySQL |
+| 3:15–7:40 | Data design | five tables, PK/FK cardinalities, constraints, normalization decision, delete policy, report view LEFT JOIN |
+| 7:47–20:38 | Running application demo | pets CRUD, owner relationship selection, filter/sort/pagination, delete-policy 409 vs allowed delete |
+| 20:45–30:50 | Negative & security | anonymous 401, CSRF token rotation (stale 403 vs fresh 200), reader 403s, logout → 401 |
+| 30:50–44:28 | Transactions & savepoints | vaccinate success (record + stock −1 atomic), out-of-stock 409 zero-change verified in MySQL, SQL `SAVEPOINT`/`ROLLBACK TO`/`ROLLBACK` demo, `FOR UPDATE` concurrency |
+| 44:30–47:18 | Access control | `clinic_app` DML-only grants, `clinic_report` view-only, `clinic_backup`/`clinic_restore*` scopes, denied DDL 1142 / CHECK 3819, week-15 revoke/restore evidence |
+| 48:56–52:28 | Testing & release | 21/21 automated tests, fixed defect story, packaged startup, env var names |
+| 52:30–55:10 | Verification & recovery | restore rehearsal: dump → separate target → counts/views/constraints → app on `clinic_restore_app`, grants re-provisioning note |
+| 55:11–56:45 | Individual defense & limitations | own design/transaction/access-control choices, one bug diagnosis, honest limits |
 
 ## Document index
 
