@@ -3,7 +3,7 @@
 **Student:** Stephanie Mhay D. De Leon (2510576) — sole contributor
 **Folder:** `infoman1/week18/` → https://github.com/stepanotchie/infoman1/tree/main/week18
 **Final application (dual-course):** https://github.com/stepanotchie/webdev2/tree/finals — vanilla JS → Spring Boot REST → MySQL, `target/clinic-0.0.1-SNAPSHOT.jar`
-**Unlisted walkthrough video:** `PASTE_YOUTUBE_UNLISTED_URL_HERE` — combined WEBDEV2+INFOMAN1 recording with timestamp index below (replace before submitting; verify signed-out playback).
+**Unlisted walkthrough video:** https://youtu.be/zftFuuU2Jcg — combined WEBDEV2+INFOMAN1 recording "Pet Clinic - Full-Stack Release and Walkthrough" with timestamp index below (verify signed-out playback).
 
 ## Timestamp index
 
